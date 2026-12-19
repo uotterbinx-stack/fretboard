@@ -236,24 +236,17 @@ body.preview main>header>*:not(h1),body.preview main>.panel:not(.offline-map){di
 .offline-map td span{display:inline-block;background:#202c33;padding:4px 2px;border-radius:4px}
 .offline-map td .a{background:#ffbb44;color:#201809}
 
-.chord-panel{margin:10px 0 0;padding:12px 14px;background:var(--soft);border:1px solid var(--line);border-radius:12px}
+.chord-panel{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;margin:8px 0 0;padding:7px 10px;background:var(--soft);border:1px solid var(--line);border-radius:10px}
 .chord-panel[hidden]{display:none}
-.chord-view-top{display:flex;align-items:center;justify-content:space-between;gap:8px 18px;flex-wrap:wrap}
-.chord-view-title{display:flex;align-items:baseline;gap:9px}
+.chord-view-title{display:flex;align-items:baseline;gap:5px 10px;flex-wrap:wrap}
 .chord-view-title strong{font-size:17px}
-.chord-view-title span,.chord-key{color:var(--muted);font-size:13px}
-.chord-variants{display:flex;gap:5px;flex-wrap:wrap}
-.chord-variants button{font-size:13px;padding:5px 8px;min-height:32px}
-.chord-strings{display:grid;grid-template-columns:repeat(var(--chord-strings),minmax(0,1fr));gap:5px;margin-top:10px;max-width:620px}
-.chord-string{display:grid;place-items:center;gap:2px;min-width:0;padding:5px 0;border:1px solid var(--line);border-radius:8px;background:var(--bg);line-height:1.15}
-.chord-string-name,.chord-string-note{font-size:12px;color:var(--muted);white-space:nowrap}
-.chord-string-fret{font-size:21px;font-variant-numeric:tabular-nums}
-.chord-string.is-bass{border:2px solid currentColor;padding:4px 0}
-.chord-string.is-bass .chord-string-note{font-weight:700;color:inherit}
-.chord-string.is-muted .chord-string-fret{color:var(--muted)}
-.chord-key{margin:8px 0 0}
+.chord-position-summary{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.chord-next{font-size:13px;padding:5px 8px;min-height:34px}
+.chord-map{font-size:13px;padding:4px 8px}
 .board.chord-shape .note.shape .pitch{outline:2px solid var(--gold);outline-offset:2px}
-@media(max-width:650px){.chord-panel{padding:9px}.chord-variants button{min-height:36px}.chord-strings{gap:3px}.chord-string-name,.chord-string-note{font-size:11px}}
+.board.chord-shape .chord-position-fret{box-shadow:inset 0 -2px 0 var(--gold);font-weight:750}
+.board .string .chord-muted-string{font-style:normal;color:var(--gold);font-size:13px;line-height:1}
+@media(max-width:650px){.chord-next{min-height:40px}}
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
@@ -464,16 +457,18 @@ function spelled(root,semitones,step){const letter=LETTERS[(LETTERS.indexOf(ROOT
 function degreeName(n,d){const ideal=[0,0,2,4,5,7,9,11][d];return (n<ideal?'♭'.repeat(ideal-n):'♯'.repeat(n-ideal))+d}
 function shapes(root,intervals,maxFret){
  const pcs=intervals.map(i=>mod(root+i));const res=[];
- for(let start=0;start<=maxFret;start++){const opts=OPEN.map((_,si)=>Array.from({length:Math.min(5,maxFret-start+1)},(_,i)=>start+i).filter(f=>pcs.includes(pitch(si,f))));
+ for(let start=0;start<=maxFret;start++){let best;const opts=OPEN.map((_,si)=>Array.from({length:Math.min(5,maxFret-start+1)},(_,i)=>start+i).filter(f=>pcs.includes(pitch(si,f))));
   function walk(si,arr){if(si===OPEN.length){if(arr.length!==pcs.length||Math.min(...arr.map(x=>x.f))!==start)return;const used=new Set(arr.map(x=>pitch(x.si,x.f)));if(used.size!==pcs.length)return;
    const sorted=[...arr].sort((a,b)=>(OPEN[a.si].midi+a.f)-(OPEN[b.si].midi+b.f)), bass=sorted[0],degree=pcs.indexOf(pitch(bass.si,bass.f));const fs=arr.map(x=>x.f),span=Math.max(...fs)-start,gap=arr[arr.length-1].si-arr[0].si-arr.length+1;
-   res.push({arr,bass,degree,start,span,rank:span*2.7+start*.30+gap*1.1+Math.min(...sorted.map(x=>OPEN[x.si].midi+x.f))*.012});return}
+   const candidate={arr,bass,degree,start,span,rank:span*2.7+start*.30+gap*1.1+Math.min(...sorted.map(x=>OPEN[x.si].midi+x.f))*.012};
+   if(!best || (candidate.degree===0 ? -8:0)+candidate.rank < (best.degree===0 ? -8:0)+best.rank)best=candidate;
+   return}
    if(arr.length+OPEN.length-si>pcs.length)walk(si+1,arr);
    if(arr.length>=pcs.length)return;
    for(const f of opts[si])if(!arr.some(x=>pitch(x.si,x.f)===pitch(si,f)))walk(si+1,[...arr,{si,f}])
-  } walk(0,[]);
+  } walk(0,[]);if(best)res.push(best);
  }
- res.sort((a,b)=>a.rank-b.rank);const chosen=[];for(let i=0;i<pcs.length;i++){const c=res.find(x=>x.degree===i);if(c)chosen.push(c)}const near=res.find(x=>x.degree===0&&!chosen.includes(x)&&x.start!==chosen.find(y=>y.degree===0)?.start);if(near)chosen.push(near);return chosen;
+ return res;
 }
 
 function scalePaths(start,intervals,maxFret){
@@ -686,9 +681,9 @@ function clickNote(si,f){
  const pc=pitch(si,f);const ok=si===s.q.si&&pc===s.q.pc;s.tries++;if(ok){s.score++;s.q.done=true}s.flash={si,f,ok};render();$('board').querySelector('[data-cell="'+si+':'+f+'"]')?.focus({preventScroll:true});$('announce').textContent=ok?'Верно!':si!==s.q.si?'Нужна другая струна':'Не эта нота. Попробуй ещё.';
 }
 function drawBoard(pcs,names,voicing){
- const board=$('board'), frag=document.createDocumentFragment();board.style.setProperty('--frets',String(s.frets+1));frag.append(make('div','corner','Лад'));
- for(let f=0;f<=s.frets;f++){const n=make('div','fnum',String(f));if(f>0&&[0,3,5,7,9].includes(f%12))n.dataset.marker='';if(f&&f%12===0)n.dataset.double='';frag.append(n)}
- OPEN.forEach((str,si)=>{const l=make('div','string',str.label);l.append(make('span','',String(si+1)));frag.append(l);
+ const board=$('board'), frag=document.createDocumentFragment();const played=voicing?new Set(voicing.arr.map(p=>p.si)):null;const pressed=voicing?.arr.map(p=>p.f).filter(f=>f>0)??[];board.style.setProperty('--frets',String(s.frets+1));frag.append(make('div','corner','Лад'));
+ for(let f=0;f<=s.frets;f++){const n=make('div','fnum',String(f));if(f>0&&[0,3,5,7,9].includes(f%12))n.dataset.marker='';if(f&&f%12===0)n.dataset.double='';if(pressed.length&&f>=Math.min(...pressed)&&f<=Math.max(...pressed))n.classList.add('chord-position-fret');frag.append(n)}
+ OPEN.forEach((str,si)=>{const l=make('div','string',str.label);l.append(make('span','',String(si+1)));if(played&&!played.has(si)){const x=make('i','chord-muted-string','×');x.title='Не играть';l.append(x)}frag.append(l);
   for(let f=0;f<=s.frets;f++){const pc=pitch(si,f),quiz=s.mode==='quiz';const match=boxNotes.length?boxNotes.some(p=>p.si===si&&p.f===f):quiz?s.q.done&&si===s.q.si&&pc===s.q.pc:pcs.has(pc);const shape=!!voicing?.arr.some(x=>x.si===si&&x.f===f);const flash=s.flash?.si===si&&s.flash?.f===f;let cls='note'+(f===0?' open':'')+(!match?' dim':'')+(match?' hit':'')+(match&&(quiz||pc===s.root)?' root':'')+(shape?' shape':'')+(quiz&&flash&&!s.flash.ok?' wrong':'');const shown=voicing?shape:quiz?match||flash:s.labels||match;
    if(quiz&&match)cls+=' right';if(!shown)cls+=' hide';
    const ri=activePath?.points.findIndex(x=>x.si===si&&x.f===f)??-1;if(ri>=0)cls+=' route-step'+(ri===0?' route-start':ri===activePath.points.length-1?' route-finish':'');const name=names.get(pc)||openName(pc);const p=make('button',cls);p.type='button';p.dataset.cell=si+':'+f;p.style.setProperty('--coil',(2+si*.3)+'px');if(f>0&&[0,3,5,7,9].includes(f%12))p.dataset.marker='';p.style.setProperty('--wire',Math.round((kind==='guitar'?1:2)+3*si/(OPEN.length-1))+'px');p.setAttribute('aria-label','Струна '+str.label+', лад '+f+(shown?', '+name:''));const label=make('span','pitch',name);if(!shown)label.setAttribute('aria-hidden','true');if(ri>=0){label.dataset.step=ri+1;p.setAttribute('aria-label',p.getAttribute('aria-label')+', шаг '+(ri+1))}p.append(label);p.addEventListener('click',()=>clickNote(si,f));frag.append(p)
@@ -709,35 +704,38 @@ function renderHelp(mode,names){
  const rows={
    notes:[['Найти ноту','Нажми на любой лад. Загорятся все места с этой нотой, даже в другой октаве. Например, A — это ля.'],['Отображение всех нот','Выключи эту настройку, чтобы оставить видимой только выбранную ноту.'],...common],
    scales:[['Начать гамму','Выбери тип гаммы и нажми на лад, с которого хочешь начать. Тоника выделена цветом.'],['Читать маршрут','Играй по номерам от 1 до октавы. Ещё один клик по тому же ладу или «Следующий маршрут» покажет другой вариант, если он есть.'],...common],
-   chords:[['Все звуки','Подсвечены все места, где встречаются '+names.join(', ')+'. Не нужно зажимать их все.'],['Основной вид','Подсвечены конкретные лады. Играй только отмеченные струны. Самая низкая нота — '+root+'.'],['Обращения','Ноты те же. В первом обращении самая низкая — '+(names[1]||'вторая нота аккорда')+', во втором — '+(names[2]||'третья')+'.'],...common],
+   chords:[['Позиции','Нажми «Следующая позиция», чтобы сыграть этот же аккорд в другом месте грифа.'],['Струны','Играй только отмеченные ноты. Лад 0 — открытая струна; × — струну не играть.'],['По звукам','Ноты текущего аккорда: '+names.join(', ')+'.'],...common],
    quiz:[['Как отвечать','Найди указанную ноту на нужной струне. Подойдёт любой из подходящих ладов, в том числе открытая струна (лад 0).'],['После ответа','При правильном ответе появятся все подходящие лады на этой струне. Нажми «Следующая нота», чтобы продолжить.']]
  }[mode];
  if(mode==='scales')rows.push(['Слушать гамму','Кнопка ▶ играет октаву от тоники или выбранный маршрут. Темп задаёт число нот в минуту.']);
  if(isPenta())rows.push(['Боксы','Выбери позицию от 1 до 5. Если нужно, гриф расширится до 24 ладов. «Слушать бокс» играет все выделенные ноты от низкой к высокой. Нажми «Все», чтобы вернуться к полной карте.']);
  for(const [term,explanation] of rows)list.append(make('dt','',term),make('dd','',explanation));
 }
-function renderChordPanel(variants,chosen,names){
+function renderChordPanel(variants,chosen){
  const panel=$('chord-panel');panel.hidden=s.mode!=='chords';panel.replaceChildren();if(panel.hidden)return;
  const info=make('div','chord-view-title');
- info.append(make('strong','',$('heading').textContent),make('span','','Аппликатура'));
- const row=make('div','chord-variants');row.setAttribute('role','group');row.setAttribute('aria-label','Виды аккорда');
- const choices=variants.map((v,i)=>[i,v.degree===0?(variants.findIndex(x=>x.degree===0)===i?'Основной вид':'Другой основной'):v.degree+'‑е обращение']);
- for(const [i,name] of [...choices,[-1,'Все звуки']]){
-  const b=make('button','',name);b.type='button';b.dataset.shape=i;toggle(b,s.shape===i);
-  b.addEventListener('click',()=>{s.shape=i;render();panel.querySelector('[data-shape="'+i+'"]')?.focus({preventScroll:true});$('announce').textContent=$('heading').textContent+'. '+name});
-  row.append(b);
+ const count=variants.length;
+ let detail=chosen?'Позиция '+(s.shape+1)+' из '+count:count?'Все звуки аккорда':'Нет формы на видимых ладах';
+ if(chosen){
+  const frets=chosen.arr.map(p=>p.f).filter(f=>f>0);
+  const a=Math.min(...frets),b=Math.max(...frets);
+  detail+=frets.length?(a===b?' · лад '+a:' · лады '+a+'–'+b):' · открытые струны';
  }
- const top=make('div','chord-view-top');top.append(info,row);panel.append(top);
- if(!chosen){panel.append(make('p','chord-key',variants.length?'Все позиции нот аккорда. Выбери форму, чтобы увидеть, что сыграть вместе.':'Полная форма не найдена на видимых ладах.'));return}
- const playable=new Map(chosen.arr.map(p=>[p.si,p]));
- const strip=make('div','chord-strings');strip.style.setProperty('--chord-strings',String(OPEN.length));strip.setAttribute('role','list');strip.setAttribute('aria-label','Лады по струнам, от толстой к тонкой');
- for(let si=OPEN.length-1;si>=0;si--){
-  const pos=playable.get(si), bass=chosen.bass.si===si, item=make('div','chord-string'+(!pos?' is-muted':bass?' is-bass':''));
-  const note=pos?names.get(pitch(si,pos.f)):'';
-  item.setAttribute('role','listitem');item.setAttribute('aria-label',stringName(si)+', струна '+(si+1)+': '+(!pos?'не играть':(pos.f?'лад '+pos.f:'открытая')+', '+note+(bass?', басовая нота':'')));
-  item.append(make('span','chord-string-name',stringName(si)+' · '+(si+1)),make('strong','chord-string-fret',pos?String(pos.f):'×'),make('span','chord-string-note',pos?note+(bass?' •':''):'—'));strip.append(item);
+ info.append(make('strong','',$('heading').textContent),make('span','chord-position-summary',detail));
+ panel.append(info);
+ if(count>1||(!chosen&&count)){
+  const next=make('button','chord-next',chosen?'Следующая позиция →':'Показать аппликатуру');
+  next.id='chord-next';next.type='button';
+  next.addEventListener('click',()=>{s.shape=(s.shape+1)%count;render();$('chord-next')?.focus({preventScroll:true});$('announce').textContent=$('heading').textContent+'. '+$('chord-panel').querySelector('.chord-position-summary').textContent});
+  panel.append(next);
  }
- panel.append(strip,make('p','chord-key','0 — открытая · × — не играть · • — басовая нота'));
+ if(count){
+  const help=$('help-list');
+  const map=make('button','chord-map',chosen?'Показать все звуки аккорда':'Вернуться к аппликатуре');
+  map.type='button';
+  map.addEventListener('click',()=>{s.shape=s.shape<0?0:-1;render();$('help-list').querySelector('.chord-map')?.focus({preventScroll:true})});
+  const dd=make('dd');dd.append(map);help.append(make('dt','','Карта нот'),dd);
+ }
 }
 function render(){
  stopMusic();
@@ -761,14 +759,14 @@ function render(){
   if(s.shape>=variants.length)s.shape=variants.length?0:-1;
   chosen=variants[s.shape];
   $('heading').textContent=root+item[1]+' · '+item[0];
-  $('description').textContent=chosen?'На грифе отмечены только ноты, которые нужно сыграть вместе.':variants.length?'Карта показывает все места, где встречаются ноты аккорда.':'На видимых ладах не нашлось полной формы. Попробуй 24 лада или другой строй.';
+  $('description').textContent=chosen?'Сыграй выделенные ноты вместе. Цифры сверху — лады, × у струны — не играть.':variants.length?'Карта показывает все места, где встречаются ноты аккорда.':'На видимых ладах не нашлось полной формы. Попробуй 24 лада или другой строй.';
   ctx.append(picker(CHORDS.map(a=>a[0]),s.chord,'Тип аккорда',i=>{s.chord=i;s.shape=0;render();$('context').querySelector('select').focus({preventScroll:true})}));
  }
  const pcs=new Set(ints.map(i=>mod(s.root+i))), names=new Map(ints.map((i,k)=>[mod(s.root+i),spelled(s.root,i,steps[k])]));
  if(!quiz&&s.mode!=='notes')ints.forEach((i,k)=>{const el=make('span','degree');el.append(make('small','',degreeName(i,steps[k])),document.createTextNode(names.get(mod(s.root+i))));degrees.append(el)});
- if(quiz)legend.append(swatch('var(--good)','Верный лад'));else{legend.append(swatch('var(--lime)',s.mode==='notes'?'Выбранная нота':'Тоника'));if(s.mode!=='notes')legend.append(swatch('var(--blue)',chosen?'Другие ноты формы':'Остальные звуки'));if(s.mode==='scales'&&activePath)legend.append(swatch('var(--route)','Ход гаммы'));if(s.mode==='chords'&&chosen)legend.append(swatch('var(--gold)','Аппликатура'))}
+ if(quiz)legend.append(swatch('var(--good)','Верный лад'));else{legend.append(swatch('var(--lime)',s.mode==='notes'?'Выбранная нота':'Тоника'));if(s.mode!=='notes')legend.append(swatch('var(--blue)',chosen?'Другие ноты формы':'Остальные звуки'));if(s.mode==='scales'&&activePath)legend.append(swatch('var(--route)','Ход гаммы'));if(s.mode==='chords'&&chosen)legend.append(swatch('var(--gold)','× — не играть струну'))}
  $('scroll').classList.toggle('long',s.frets===24);
- $('labels').hidden=quiz||!!chosen;renderChordPanel(variants,chosen,names);renderHelp(s.mode,[...names.values()]);drawBoard(pcs,quiz?new Map():names,chosen);if(chosen)fitPath({points:chosen.arr});boxControls();
+ $('labels').hidden=quiz||!!chosen;renderHelp(s.mode,[...names.values()]);renderChordPanel(variants,chosen);drawBoard(pcs,quiz?new Map():names,chosen);if(chosen)fitPath({points:chosen.arr});boxControls();
 }
 document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>chooseMode(b.dataset.mode)));
 $('labels').addEventListener('click',()=>{s.labels=!s.labels;render()});
