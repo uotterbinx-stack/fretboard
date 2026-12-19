@@ -1,7 +1,7 @@
 
 const scope = new URL(self.registration.scope);
 const prefix = 'fretboard-pwa:' + scope.pathname + ':';
-const cacheName = prefix + '3-317f19b8bcc119cc';
+const cacheName = prefix + '6-2022df49156bdfa9';
 const urls = ["index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable.png", "apple-touch-icon.png"].map(path => new URL(path, scope).href);
 const entry = urls[0];
 self.addEventListener('install', event => {
