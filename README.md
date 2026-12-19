@@ -1,9 +1,45 @@
-# Fretboard Map / GitHub Pages
-Static PWA, no build step and no third-party network dependencies.
-Put the files at a GitHub repository root, then set Settings > Pages >
-Deploy from a branch > main > / (root). Open the resulting HTTPS URL.
-iPhone: Safari > Share > Add to Home Screen. Open the installed icon
-once with internet before going offline. On Android use Chrome > Install app.
-Existing settings are stored in the browser and do not migrate across domains.
-The application logic and original design in index.html are unchanged.
-If editing shell assets, bump the cache version in sw.js with each release.
+<div align="center">
+
+<img src="icon-192.png" width="72" height="72" alt="Логотип «Карты грифа»">
+
+# Карта грифа
+
+Интерактивный тренажёр для бас-гитары и гитары.<br>
+Найди ноту, построй гамму от нужного лада и проверь себя на грифе.
+
+**[Открыть тренажёр →](https://uotterbinx-stack.github.io/fretboard/)** · [Установить на телефон](#на-телефоне)
+
+Бас **4–6 струн** · Гитара **6–9 струн** · **12 или 24 лада** · Офлайн после установки
+
+</div>
+
+![Режим «Аккорды»: аппликатура ми-мажора на шестиструнной гитаре в теме «Студия»](fretboard-preview.webp)
+
+## Что можно делать
+
+| Режим | Как пользоваться |
+| --- | --- |
+| **Ноты** | Нажми на лад: тренажёр подсветит эту ноту на всех струнах. |
+| **Гаммы** | Выбери гамму и начни с любой позиции. Повторный клик по тонике покажет другой маршрут, если он есть. Для пентатоники можно переключать боксы. |
+| **Аккорды** | Посмотри, из каких нот состоит аккорд, и сравни аппликатуры и обращения. |
+| **Тренировка** | Найди заданную ноту на указанной струне без подписей на грифе. |
+
+Есть стандартные и альтернативные строи, в том числе Drop A для пятиструнного баса. Можно настроить каждую струну вручную, включить звук и выбрать оформление.
+
+## Попробуй за минуту
+
+Оставь пятиструнный бас в стандартном строе. Открой **Гаммы → Мажор** и нажми **8-й лад струны E**. Это до (C). Нажми на тот же лад ещё раз, чтобы увидеть другой маршрут до мажора.
+
+## На телефоне
+
+- **iPhone:** открой [тренажёр](https://uotterbinx-stack.github.io/fretboard/) в Safari → **Поделиться → На экран «Домой»**.
+- **Android:** открой тренажёр в Chrome → меню → **Установить приложение** или **Добавить на главный экран**.
+
+При первом запуске с иконки оставь интернет включённым, чтобы приложение сохранило файлы для офлайн-работы. Выбранные настройки остаются в браузере или установленном приложении.
+
+<details>
+<summary>Как устроен проект</summary>
+
+Статическая страница на HTML, CSS и JavaScript, без этапа сборки. GitHub Pages публикует корень ветки `main`. `manifest.webmanifest` отвечает за установку, `sw.js` сохраняет файлы для офлайн-запуска.
+
+</details>
