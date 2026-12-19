@@ -235,6 +235,25 @@ body.preview main>header>*:not(h1),body.preview main>.panel:not(.offline-map){di
 .offline-map td:first-child{border-right:2px solid #e8dcc5}
 .offline-map td span{display:inline-block;background:#202c33;padding:4px 2px;border-radius:4px}
 .offline-map td .a{background:#ffbb44;color:#201809}
+
+.chord-panel{margin:10px 0 0;padding:12px 14px;background:var(--soft);border:1px solid var(--line);border-radius:12px}
+.chord-panel[hidden]{display:none}
+.chord-view-top{display:flex;align-items:center;justify-content:space-between;gap:8px 18px;flex-wrap:wrap}
+.chord-view-title{display:flex;align-items:baseline;gap:9px}
+.chord-view-title strong{font-size:17px}
+.chord-view-title span,.chord-key{color:var(--muted);font-size:13px}
+.chord-variants{display:flex;gap:5px;flex-wrap:wrap}
+.chord-variants button{font-size:13px;padding:5px 8px;min-height:32px}
+.chord-strings{display:grid;grid-template-columns:repeat(var(--chord-strings),minmax(0,1fr));gap:5px;margin-top:10px;max-width:620px}
+.chord-string{display:grid;place-items:center;gap:2px;min-width:0;padding:5px 0;border:1px solid var(--line);border-radius:8px;background:var(--bg);line-height:1.15}
+.chord-string-name,.chord-string-note{font-size:12px;color:var(--muted);white-space:nowrap}
+.chord-string-fret{font-size:21px;font-variant-numeric:tabular-nums}
+.chord-string.is-bass{border:2px solid currentColor;padding:4px 0}
+.chord-string.is-bass .chord-string-note{font-weight:700;color:inherit}
+.chord-string.is-muted .chord-string-fret{color:var(--muted)}
+.chord-key{margin:8px 0 0}
+.board.chord-shape .note.shape .pitch{outline:2px solid var(--gold);outline-offset:2px}
+@media(max-width:650px){.chord-panel{padding:9px}.chord-variants button{min-height:36px}.chord-strings{gap:3px}.chord-string-name,.chord-string-note{font-size:11px}}
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
@@ -268,6 +287,7 @@ body.preview main>header>*:not(h1),body.preview main>.panel:not(.offline-map){di
 <div class="transport"><button id="listen">▶ Слушать гамму</button><button id="listen-box" hidden>▶ Слушать бокс</button>
 <label class="speed">Темп <input id="tempo" type="range" min="40" max="180" step="5" value="90"><output id="bpm" for="tempo">90</output> уд/мин</label><span id="playing-note"></span></div>
 <div id="boxes" role="group" aria-label="Боксы пентатоники" hidden>Бокс <button value="-1">Все</button><button value="0" aria-label="Бокс 1">1</button><button value="1" aria-label="Бокс 2">2</button><button value="2" aria-label="Бокс 3">3</button><button value="3" aria-label="Бокс 4">4</button><button value="4" aria-label="Бокс 5">5</button></div></div>
+<div id="chord-panel" class="chord-panel" hidden></div>
 <div class="board-shell"  id="scroll" tabindex="0" aria-label="Гриф. Прокручивается по горизонтали"><div class="board" id="board"></div></div>
 <div class="bottomline"><div class="legend" id="legend"></div><span id="orientation">0 = открытая струна · низкая B внизу · вправо → новые лады</span></div>
 
@@ -424,7 +444,7 @@ function renderInstrument(){
  $('orientation').textContent='0 — открытая струна';
 }
 function changeInstrument(){
- setTuning();const saved=saveInstrumentSelection();s.shape=-1;s.scaleStart=null;s.routeIndex=0;s.q=null;s.flash=null;s.score=0;s.tries=0;
+ setTuning();const saved=saveInstrumentSelection();if(s.shape!==-1)s.shape=0;s.scaleStart=null;s.routeIndex=0;s.q=null;s.flash=null;s.score=0;s.tries=0;
  if(s.mode==='quiz')newQuestion();
  render();$('announce').textContent='Строй '+[...OPEN].reverse().map(x=>x.name).join(' ')+(s.tunings[s.strings]==='custom'&&!saved?'. Этот браузер не сохранил настройки после закрытия.':'');
 }
@@ -527,10 +547,10 @@ let activePath=null,availablePaths=[];
 
 function make(tag,cls,txt){const el=document.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;return el}
 function toggle(el,on){el.setAttribute('aria-pressed',String(on))}
-function selectRoot(n){s.root=n;s.shape=-1;s.scaleStart=null;s.routeIndex=0;render()}
+function selectRoot(n){s.root=n;if(s.shape!==-1)s.shape=0;s.scaleStart=null;s.routeIndex=0;render()}
 function makeKeys(){ROOTS.forEach((v,n)=>{const b=make('button','',v);b.type='button';b.title=say(v);b.addEventListener('click',()=>selectRoot(n));$('keys').append(b)})}
 function newQuestion(){const old=s.q;do{s.q={si:Math.floor(Math.random()*OPEN.length),pc:Math.floor(Math.random()*12),done:false}}while(old&&old.si===s.q.si&&old.pc===s.q.pc);s.flash=null}
-function chooseMode(m){s.mode=m;s.flash=null;s.shape=-1;if(m==='quiz'&&!s.q)newQuestion();render()}
+function chooseMode(m){s.mode=m;s.flash=null;s.shape=m==='chords'?0:-1;if(m==='quiz'&&!s.q)newQuestion();render()}
 let audio;
 let boxIndex=-1,boxNotes=[],session=null;
 const isPenta=()=>s.mode==='scales'&&(s.scale===2||s.scale===3);
@@ -669,11 +689,11 @@ function drawBoard(pcs,names,voicing){
  const board=$('board'), frag=document.createDocumentFragment();board.style.setProperty('--frets',String(s.frets+1));frag.append(make('div','corner','Лад'));
  for(let f=0;f<=s.frets;f++){const n=make('div','fnum',String(f));if(f>0&&[0,3,5,7,9].includes(f%12))n.dataset.marker='';if(f&&f%12===0)n.dataset.double='';frag.append(n)}
  OPEN.forEach((str,si)=>{const l=make('div','string',str.label);l.append(make('span','',String(si+1)));frag.append(l);
-  for(let f=0;f<=s.frets;f++){const pc=pitch(si,f),quiz=s.mode==='quiz';const match=boxNotes.length?boxNotes.some(p=>p.si===si&&p.f===f):quiz?s.q.done&&si===s.q.si&&pc===s.q.pc:pcs.has(pc);const shape=!!voicing?.arr.some(x=>x.si===si&&x.f===f);const flash=s.flash?.si===si&&s.flash?.f===f;let cls='note'+(f===0?' open':'')+(!match?' dim':'')+(match?' hit':'')+(match&&(quiz||pc===s.root)?' root':'')+(shape?' shape':'')+(quiz&&flash&&!s.flash.ok?' wrong':'');const shown=quiz?match||flash:s.labels||match;
+  for(let f=0;f<=s.frets;f++){const pc=pitch(si,f),quiz=s.mode==='quiz';const match=boxNotes.length?boxNotes.some(p=>p.si===si&&p.f===f):quiz?s.q.done&&si===s.q.si&&pc===s.q.pc:pcs.has(pc);const shape=!!voicing?.arr.some(x=>x.si===si&&x.f===f);const flash=s.flash?.si===si&&s.flash?.f===f;let cls='note'+(f===0?' open':'')+(!match?' dim':'')+(match?' hit':'')+(match&&(quiz||pc===s.root)?' root':'')+(shape?' shape':'')+(quiz&&flash&&!s.flash.ok?' wrong':'');const shown=voicing?shape:quiz?match||flash:s.labels||match;
    if(quiz&&match)cls+=' right';if(!shown)cls+=' hide';
    const ri=activePath?.points.findIndex(x=>x.si===si&&x.f===f)??-1;if(ri>=0)cls+=' route-step'+(ri===0?' route-start':ri===activePath.points.length-1?' route-finish':'');const name=names.get(pc)||openName(pc);const p=make('button',cls);p.type='button';p.dataset.cell=si+':'+f;p.style.setProperty('--coil',(2+si*.3)+'px');if(f>0&&[0,3,5,7,9].includes(f%12))p.dataset.marker='';p.style.setProperty('--wire',Math.round((kind==='guitar'?1:2)+3*si/(OPEN.length-1))+'px');p.setAttribute('aria-label','Струна '+str.label+', лад '+f+(shown?', '+name:''));const label=make('span','pitch',name);if(!shown)label.setAttribute('aria-hidden','true');if(ri>=0){label.dataset.step=ri+1;p.setAttribute('aria-label',p.getAttribute('aria-label')+', шаг '+(ri+1))}p.append(label);p.addEventListener('click',()=>clickNote(si,f));frag.append(p)
   }
- });const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('class','board-overlay');svg.setAttribute('aria-hidden','true');frag.append(svg);board.classList.toggle('guided',!!activePath||!!voicing);board.replaceChildren(frag);updateStringLabels();drawOverlay();
+ });const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('class','board-overlay');svg.setAttribute('aria-hidden','true');frag.append(svg);board.classList.toggle('guided',!!activePath||!!voicing);board.classList.toggle('chord-shape',!!voicing);board.replaceChildren(frag);updateStringLabels();drawOverlay();
 }
 function picker(items,index,label,onChange){const l=make('label','label',label), w=make('div'), t=make('select');t.setAttribute('aria-label',label);items.forEach((name,i)=>{const x=make('option','',name);x.value=i;t.append(x)});t.value=index;t.addEventListener('change',()=>onChange(Number(t.value)));l.append(document.createElement('br'),t);w.append(l);return w}
 function swatch(color,label){const x=make('span','');const dot=make('i',label==='Ход гаммы'?'swatch arrow':'swatch');dot.style.background=color;x.append(dot,document.createTextNode(label));return x}
@@ -696,6 +716,29 @@ function renderHelp(mode,names){
  if(isPenta())rows.push(['Боксы','Выбери позицию от 1 до 5. Если нужно, гриф расширится до 24 ладов. «Слушать бокс» играет все выделенные ноты от низкой к высокой. Нажми «Все», чтобы вернуться к полной карте.']);
  for(const [term,explanation] of rows)list.append(make('dt','',term),make('dd','',explanation));
 }
+function renderChordPanel(variants,chosen,names){
+ const panel=$('chord-panel');panel.hidden=s.mode!=='chords';panel.replaceChildren();if(panel.hidden)return;
+ const info=make('div','chord-view-title');
+ info.append(make('strong','',$('heading').textContent),make('span','','Аппликатура'));
+ const row=make('div','chord-variants');row.setAttribute('role','group');row.setAttribute('aria-label','Виды аккорда');
+ const choices=variants.map((v,i)=>[i,v.degree===0?(variants.findIndex(x=>x.degree===0)===i?'Основной вид':'Другой основной'):v.degree+'‑е обращение']);
+ for(const [i,name] of [...choices,[-1,'Все звуки']]){
+  const b=make('button','',name);b.type='button';b.dataset.shape=i;toggle(b,s.shape===i);
+  b.addEventListener('click',()=>{s.shape=i;render();panel.querySelector('[data-shape="'+i+'"]')?.focus({preventScroll:true});$('announce').textContent=$('heading').textContent+'. '+name});
+  row.append(b);
+ }
+ const top=make('div','chord-view-top');top.append(info,row);panel.append(top);
+ if(!chosen){panel.append(make('p','chord-key',variants.length?'Все позиции нот аккорда. Выбери форму, чтобы увидеть, что сыграть вместе.':'Полная форма не найдена на видимых ладах.'));return}
+ const playable=new Map(chosen.arr.map(p=>[p.si,p]));
+ const strip=make('div','chord-strings');strip.style.setProperty('--chord-strings',String(OPEN.length));strip.setAttribute('role','list');strip.setAttribute('aria-label','Лады по струнам, от толстой к тонкой');
+ for(let si=OPEN.length-1;si>=0;si--){
+  const pos=playable.get(si), bass=chosen.bass.si===si, item=make('div','chord-string'+(!pos?' is-muted':bass?' is-bass':''));
+  const note=pos?names.get(pitch(si,pos.f)):'';
+  item.setAttribute('role','listitem');item.setAttribute('aria-label',stringName(si)+', струна '+(si+1)+': '+(!pos?'не играть':(pos.f?'лад '+pos.f:'открытая')+', '+note+(bass?', басовая нота':'')));
+  item.append(make('span','chord-string-name',stringName(si)+' · '+(si+1)),make('strong','chord-string-fret',pos?String(pos.f):'×'),make('span','chord-string-note',pos?note+(bass?' •':''):'—'));strip.append(item);
+ }
+ panel.append(strip,make('p','chord-key','0 — открытая · × — не играть · • — басовая нота'));
+}
 function render(){
  stopMusic();
  if(!isPenta())boxIndex=-1;
@@ -713,17 +756,24 @@ function render(){
  s.routeIndex=Math.min(s.routeIndex,Math.max(0,availablePaths.length-1));activePath=availablePaths[s.routeIndex]??null;
  $('description').textContent=activePath?'Маршрут '+(s.routeIndex+1)+' из '+availablePaths.length+' · на октаву '+(activePath.direction===1?'вверх':'вниз')+' от '+stringName(s.scaleStart.si)+', лад '+s.scaleStart.f+'.'+(availablePaths.length>1?' Нажми эту же клетку ещё раз, чтобы сменить маршрут.':' Для этой точки найден один удобный вариант.'):'Нажми на стартовый лад, чтобы увидеть маршрут гаммы.';
  ctx.append(picker(SCALES.map(a=>a[0]),s.scale,'Тип гаммы',i=>{boxIndex=-1;s.scale=i;s.routeIndex=0;render();fitPath();$('context').querySelector('select').focus()}));if(activePath){const path=[];let last;for(const {si,f} of activePath.points){if(last===si)path[path.length-1]+='–'+f;else path.push(stringName(si)+' '+f);last=si}ctx.append(make('p','route-summary',path.join(' → ')));if(availablePaths.length>1){const next=make('button','route-next','Следующий маршрут');next.type='button';next.addEventListener('click',()=>{cycleScale();render();$('context').querySelector('.route-next')?.focus({preventScroll:true});fitPath();announceScale()});ctx.append(next)}}else if(s.scaleStart){ctx.append(make('p','route-summary','Октава не помещается на видимой части грифа. Переключись на 24 лада или выбери другую точку.'))}}
- else {const item=CHORDS[s.chord];ints=item[2];steps=item[3];variants=shapes(s.root,ints,s.frets);chosen=variants[s.shape];$('heading').textContent=root+item[1]+' · '+item[0];$('description').textContent=chosen?'Играй только выделенные позиции. Ниже указаны их лады и самая низкая нота.':'Это карта всех мест с нотами аккорда. Нажми «Основной вид», чтобы увидеть, какие лады зажать вместе.';ctx.append(picker(CHORDS.map(a=>a[0]),s.chord,'Тип аккорда',i=>{s.chord=i;s.shape=-1;render();$('context').querySelector('select').focus()}));const row=make('div','variants');const choices=[[-1,'Все звуки'],...variants.map((v,i)=>[i,v.degree===0?(variants.findIndex(x=>x.degree===0)===i?'Основной вид':'Другой основной'):v.degree+'‑е обращение'])];for(const [i,name] of choices){const b=make('button','',name);b.type='button';b.dataset.shape=i;toggle(b,s.shape===i);b.addEventListener('click',()=>{s.shape=i;render();$('context').querySelector('[data-shape="'+i+'"]')?.focus()});row.append(b)}ctx.append(row);if(chosen){const lo=[...chosen.arr].reverse();ctx.append(make('p','variantline',lo.map(x=>stringName(x.si)+': '+(x.f===0?'откр.':x.f)).join(' · ')+' · бас '+spelled(s.root,ints[chosen.degree],steps[chosen.degree])))}}
+ else {
+  const item=CHORDS[s.chord];ints=item[2];steps=item[3];variants=shapes(s.root,ints,s.frets);
+  if(s.shape>=variants.length)s.shape=variants.length?0:-1;
+  chosen=variants[s.shape];
+  $('heading').textContent=root+item[1]+' · '+item[0];
+  $('description').textContent=chosen?'На грифе отмечены только ноты, которые нужно сыграть вместе.':variants.length?'Карта показывает все места, где встречаются ноты аккорда.':'На видимых ладах не нашлось полной формы. Попробуй 24 лада или другой строй.';
+  ctx.append(picker(CHORDS.map(a=>a[0]),s.chord,'Тип аккорда',i=>{s.chord=i;s.shape=0;render();$('context').querySelector('select').focus({preventScroll:true})}));
+ }
  const pcs=new Set(ints.map(i=>mod(s.root+i))), names=new Map(ints.map((i,k)=>[mod(s.root+i),spelled(s.root,i,steps[k])]));
  if(!quiz&&s.mode!=='notes')ints.forEach((i,k)=>{const el=make('span','degree');el.append(make('small','',degreeName(i,steps[k])),document.createTextNode(names.get(mod(s.root+i))));degrees.append(el)});
- if(quiz)legend.append(swatch('var(--good)','Верный лад'));else{legend.append(swatch('var(--lime)',s.mode==='notes'?'Выбранная нота':'Тоника'));if(s.mode!=='notes')legend.append(swatch('var(--blue)','Остальные звуки'));if(s.mode==='scales'&&activePath)legend.append(swatch('var(--route)','Ход гаммы'));if(s.mode==='chords'&&chosen)legend.append(swatch('var(--gold)','Аппликатура'))}
+ if(quiz)legend.append(swatch('var(--good)','Верный лад'));else{legend.append(swatch('var(--lime)',s.mode==='notes'?'Выбранная нота':'Тоника'));if(s.mode!=='notes')legend.append(swatch('var(--blue)',chosen?'Другие ноты формы':'Остальные звуки'));if(s.mode==='scales'&&activePath)legend.append(swatch('var(--route)','Ход гаммы'));if(s.mode==='chords'&&chosen)legend.append(swatch('var(--gold)','Аппликатура'))}
  $('scroll').classList.toggle('long',s.frets===24);
- renderHelp(s.mode,[...names.values()]);drawBoard(pcs,quiz?new Map():names,chosen);boxControls();
+ $('labels').hidden=quiz||!!chosen;renderChordPanel(variants,chosen,names);renderHelp(s.mode,[...names.values()]);drawBoard(pcs,quiz?new Map():names,chosen);if(chosen)fitPath({points:chosen.arr});boxControls();
 }
 document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>chooseMode(b.dataset.mode)));
 $('labels').addEventListener('click',()=>{s.labels=!s.labels;render()});
 
-$('frets').addEventListener('click',()=>{boxIndex=-1;s.frets=s.frets===12?24:12;if(s.scaleStart?.f>s.frets)s.scaleStart=null;s.routeIndex=0;s.shape=-1;render();if(s.frets===12)$('scroll').scrollLeft=0});
+$('frets').addEventListener('click',()=>{boxIndex=-1;s.frets=s.frets===12?24:12;if(s.scaleStart?.f>s.frets)s.scaleStart=null;s.routeIndex=0;if(s.shape!==-1)s.shape=0;if(s.frets===12)$('scroll').scrollLeft=0;render()});
 document.querySelectorAll('[data-strings]').forEach(b=>b.addEventListener('click',()=>{const n=Number(b.dataset.strings);if(n!==s.strings){closeTuningMenu();closeCustom();s.strings=n;changeInstrument()}}));
 $('apply-tuning').addEventListener('click',applyCustom);
 $('cancel-tuning').addEventListener('click',()=>{closeCustom();$('tuning-trigger').focus({preventScroll:true})});
